@@ -132,6 +132,7 @@ const TR = (() => {
       async end(code) { const d = db(), s = byCode(d, code); if (s) s.ended_at = new Date().toISOString(); save(d); },
       // --- quản lý ---
       async session() { return true; }, async login() {}, async logout() {},
+      async checkPassword() { return true; },   // chạy thử không có tài khoản nên không có mật khẩu để so
       async resolveLink() { return null; },
       async campaigns() { return db().campaigns.slice().reverse(); },
       async addCampaign(c, names) {
@@ -175,6 +176,15 @@ const TR = (() => {
       async session() { return !!(await sb.auth.getSession()).data.session; },
       async login(email, password) { ok(await sb.auth.signInWithPassword({ email, password })); },
       async logout() { await sb.auth.signOut(); },
+      // Đúng mật khẩu của tài khoản đang đăng nhập hay không; mất mạng, hết phiên... thì báo lỗi
+      async checkPassword(password) {
+        const { session } = ok(await sb.auth.getSession());
+        if (!session) throw new Error('Phiên đăng nhập đã hết, hãy đăng nhập lại');
+        const { error } = await sb.auth.signInWithPassword({ email: session.user.email, password });
+        if (error && (error.code === 'invalid_credentials' || /invalid login credentials/i.test(error.message))) return false;
+        if (error) throw error;
+        return true;
+      },
       async resolveLink(url) {
         if (!/^https?:\/\/(maps\.app\.goo\.gl\/|goo\.gl\/maps\/)/i.test(url)) return null;
         const data = ok(await sb.functions.invoke('dynamic-responder', { body: { urls: [url] } }));
@@ -230,15 +240,46 @@ const TR = (() => {
   }
   const COLORS = ['#2563eb', '#dc2626', '#9333ea', '#ea580c', '#0d9488', '#be185d', '#4d7c0f', '#0369a1'];
   const STATUS = { done: ['#23805f', 'Đã đạt'], here: ['#f59e0b', 'Đang ở điểm'], part: ['#ea580c', 'Đã tới, chưa đủ giờ'], wait: ['#8a96a0', 'Chưa tới'] };
-  const pin = (n, color) => L.divIcon({ className: '', iconSize: [26, 26], html: `<div class="pin" style="background:${color}">${esc(n)}</div>` });
+  const pin = (n, color, sz) => L.divIcon({ className: '', iconSize: [sz || 26, sz || 26], html: `<div class="pin" style="background:${color}${sz ? `;width:${sz}px;height:${sz}px;font-size:${Math.round(sz / 2)}px` : ''}">${esc(n)}</div>` });
 
-  // Dấu + xanh nằm đúng tọa độ shop, tên shop trong vòng tròn phía trên có mũi tên chỉ xuống (giống app roadshow)
-  function shopMarker(ll, name, popup) {
-    const html = `<div style="position:relative">
-      <div title="${esc(name || 'Shop')}" style="position:absolute;left:-31px;top:-93px;width:62px;height:62px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;text-align:center;background:rgba(255,255,255,.92);color:#1250dc;font-weight:800;font-size:10px;line-height:1.2;border-radius:50%;border:2px solid #1250dc;box-shadow:0 2px 6px rgba(0,0,0,.35)"><span style="display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;max-width:52px;overflow-wrap:anywhere">${esc(name || 'Shop')}</span></div>
-      <svg width="10" height="16" style="position:absolute;left:-5px;top:-31px;overflow:visible;filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))"><path d="M5 0V10M1 8l4 8 4-8z" stroke="#fff" stroke-width="5" stroke-linejoin="round" fill="#fff"/><path d="M5 0V10M1 8l4 8 4-8z" stroke="#1250dc" stroke-width="1.5" fill="#1250dc"/></svg>
+  // Dấu + xanh nằm đúng tọa độ shop, tên shop trong vòng tròn có mũi tên chỉ vào shop (giống app roadshow).
+  // Vòng tròn tên shop tự chọn phía (trên / phải / trái / dưới) ít đè lên các điểm phát nhất.
+  // opt.scale: thu nhỏ cho bản đồ nhỏ; opt.pts: hàm trả về các điểm phát [[lat,lng]...]; opt.lab: cỡ nhãn điểm phát
+  function shopMarker(ll, name, popup, opt) {
+    opt = opt || {};
+    const sc = opt.scale || 1, lab = opt.lab || 1;
+    const VEC = { up: [0, -62], right: [62, 0], left: [-62, 0], down: [0, 62] }, ROT = { up: 0, right: 90, down: 180, left: 270 };
+    const mk = d => {
+      const v = VEC[d];
+      const html = `<div style="position:relative;transform:scale(${sc});transform-origin:0 0">
+      <div title="${esc(name || 'Shop')}" style="position:absolute;left:${v[0] - 31}px;top:${v[1] - 31}px;width:62px;height:62px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;text-align:center;background:rgba(255,255,255,.92);color:#1250dc;font-weight:800;font-size:10px;line-height:1.2;border-radius:50%;border:2px solid #1250dc;box-shadow:0 2px 6px rgba(0,0,0,.35)"><span style="display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;max-width:52px;overflow-wrap:anywhere">${esc(name || 'Shop')}</span></div>
+      <div style="position:absolute;left:0;top:0;transform:rotate(${ROT[d]}deg)"><svg width="10" height="16" style="position:absolute;left:-5px;top:-31px;overflow:visible;filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))"><path d="M5 0V10M1 8l4 8 4-8z" stroke="#fff" stroke-width="5" stroke-linejoin="round" fill="#fff"/><path d="M5 0V10M1 8l4 8 4-8z" stroke="#1250dc" stroke-width="1.5" fill="#1250dc"/></svg></div>
       <svg width="30" height="30" viewBox="0 0 30 30" style="position:absolute;left:-15px;top:-15px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.45))"><path d="M11 2h8v9h9v8h-9v9h-8v-9H2v-8h9z" fill="#1250dc" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/></svg></div>`;
-    const m = L.marker(ll, { zIndexOffset: 500, icon: L.divIcon({ className: '', iconSize: [0, 0], popupAnchor: [0, -18], html }) });
+      return L.divIcon({ className: '', iconSize: [0, 0], popupAnchor: [0, -18 * sc], html });
+    };
+    let dir = 'up', host = null;
+    const m = L.marker(ll, { zIndexOffset: 500, icon: mk(dir) });
+    // chọn phía có ít điểm phát bị vòng tròn che nhất
+    const pick = map => {
+      const pts = opt.pts ? opt.pts() : [];
+      if (!pts.length) return 'up';
+      const o = map.latLngToContainerPoint(ll), qs = pts.map(p => map.latLngToContainerPoint(p)), R = 33 * sc;
+      let best = 'up', bestN = 1e9;
+      ['up', 'right', 'left', 'down'].forEach(d => {
+        const cx = o.x + VEC[d][0] * sc, cy = o.y + VEC[d][1] * sc;
+        const n = qs.filter(q => {
+          const x1 = q.x - 13 * lab, x2 = q.x + 125 * lab, y1 = q.y - 13 * lab, y2 = q.y + 13 * lab;
+          return Math.hypot(cx - Math.max(x1, Math.min(cx, x2)), cy - Math.max(y1, Math.min(cy, y2))) < R;
+        }).length;
+        if (n < bestN) { bestN = n; best = d; }
+      });
+      return best;
+    };
+    const upd = () => { if (!host) return; const d = pick(host); if (d !== dir) { dir = d; m.setIcon(mk(d)); } };
+    if (opt.pts) {
+      m.on('add', () => { host = m._map; host.on('zoomend', upd); upd(); });
+      m.on('remove', () => { if (host) host.off('zoomend', upd); host = null; });
+    }
     if (popup) m.bindPopup(popup);
     return m;
   }
