@@ -347,6 +347,11 @@ async function reportTab() {
     const m = TR.baseMap('rmap' + i);
     m.scrollWheelZoom.disable();
     m.fitBounds(bounds[i].pad(.15), { maxZoom: 17 });
+    // mọi điểm phát của shop (kể cả điểm chưa giao cho ai): ghim đỏ đánh số, kèm vòng bán kính
+    (x.c.points || []).forEach((g, j) => {
+      if (g.r) L.circle([g.lat, g.lng], { radius: g.r, color: '#dc2626', weight: 1.5, fillOpacity: .08, interactive: false }).addTo(m);
+      L.marker([g.lat, g.lng], { icon: TR.pin(j + 1, '#dc2626') }).bindTooltip(esc(labelOf(g, j)), { permanent: true, direction: 'right', offset: [10, 0], className: 'ptlabel' }).addTo(m);
+    });
     x.items.forEach(({ s, a }, k) => {
       const col = TR.COLORS[k % TR.COLORS.length];
       (s.points || []).forEach((g, j) => { L.circle([g.lat, g.lng], { radius: g.r, color: col, weight: 2, fillOpacity: .1, interactive: false }).addTo(m); L.marker([g.lat, g.lng], { icon: TR.pin(j + 1, TR.STATUS[a.stops[j].status][0]) }).bindTooltip(esc(`${s.name} · ${g.name}`)).addTo(m); });
@@ -415,7 +420,6 @@ async function shopsTab() {
       <div class="row"><label>Tình trạng <select id="fstate"><option value="">Tất cả</option><option value="run">Đang triển khai</option><option value="done">Hoàn tất</option></select></label>
         <label class="row" style="gap:6px"><input type="checkbox" class="tick" id="all"> Chọn tất cả</label>
         <button class="bad" id="delsel" hidden></button></div>
-      <div id="smap" class="map" style="margin:10px 0 14px"></div>
       <div class="tw"><table class="shoptable"><tr><th></th><th>Shop / Trung tâm</th><th>Ngày phát</th><th>Tổng điểm</th><th>Maps / tuyến đường / khu vực</th><th>Tình trạng</th></tr>${rows.map((x, i) => `<tr data-state="${dayState(x.c.shop && x.c.shop.opening)}" data-q="${esc(norm(shopName(x.c) + ' ' + shopAddr(x.c)))}">
         <td><input type="checkbox" class="tick" data-tick="${i}" aria-label="Chọn ${esc(shopName(x.c))}"></td>
         <td style="min-width:150px"><b>${esc(shopName(x.c))}</b>${shopAddr(x.c) ? `<div class="muted">Địa chỉ: ${esc(shopAddr(x.c))}</div>` : ''}</td>
@@ -423,29 +427,16 @@ async function shopsTab() {
         <td style="min-width:110px"><b>${(x.c.points || []).length}</b> điểm</td>
         <td style="min-width:150px" ><div id="mp${i}">${mapLinks(x, i)}</div><button class="ghost" data-cpall="${i}" style="margin-top:6px;padding:5px 10px;font-size:13px">Sao chép tất cả link</button></td>
         <td>${dayStatus(x.c.shop && x.c.shop.opening)}</td></tr>`).join('')}</table></div></div>`, rows.map(x => x.c));
-  document.addEventListener('click', function one(e) {
-    if (!document.body.contains($('#smap'))) return document.removeEventListener('click', one);
+  document.querySelector('.shoptable').onclick = e => {
     const b = e.target.closest('[data-cp1]'); if (!b) return;
-    const [i, k] = b.dataset.cp1.split(':'), g = rows[i].c.points[k];
-    copyLink(b, mapUrl(g));
-  });
-  map = TR.baseMap('smap'); layer = L.layerGroup().addTo(map);
-  const drawMap = () => {
-    layer.clearLayers(); const all = [];
-    rows.forEach(x => {
-      if (!matches(x.c)) return;
-      const tr = document.querySelector(`[data-tick="${rows.indexOf(x)}"]`); if (tr && tr.closest('tr').hidden) return;
-      if (x.c.shop && x.c.shop.ll) { TR.shopMarker(x.c.shop.ll, shopName(x.c)).addTo(layer); all.push(x.c.shop.ll); }
-      (x.c.points || []).forEach((g, k) => { all.push([g.lat, g.lng]); L.marker([g.lat, g.lng], { icon: TR.pin(k + 1, '#dc2626') }).bindTooltip(esc(labelOf(g, k)), { permanent: true, direction: 'right', offset: [10, 0], className: 'ptlabel' }).addTo(layer); });
-    });
-    map.invalidateSize();
-    if (all.length) map.fitBounds(L.latLngBounds(all).pad(.15), { maxZoom: 17 }); else map.setView([10.7769, 106.7009], 12);
+    const [i, k] = b.dataset.cp1.split(':');
+    copyLink(b, mapUrl(rows[i].c.points[k]));
   };
   document.querySelectorAll('[data-cpall]').forEach(b => b.onclick = () => {
     const x = rows[b.dataset.cpall];
     copyLink(b, (x.c.points || []).map((g, k) => `${k + 1}. ${labelOf(g, k)}: https://www.google.com/maps/search/?api=1&query=${g.lat},${g.lng}`).join('\n'));
   });
-  resolveStreets(rows.flatMap(x => x.c.points || []), () => { if (my === view) rows.forEach((x, i) => { const el = $('#mp' + i); if (el) el.innerHTML = mapLinks(x, i); }); drawMap(); });
+  resolveStreets(rows.flatMap(x => x.c.points || []), () => { if (my === view) rows.forEach((x, i) => { const el = $('#mp' + i); if (el) el.innerHTML = mapLinks(x, i); }); });
   document.querySelectorAll('[data-day]').forEach(el => el.onchange = async () => {
     const x = rows[el.dataset.day];
     if (!/^20\d\d-/.test(el.value)) return;
@@ -464,7 +455,7 @@ async function shopsTab() {
   function apply() {
     filterRows();
     ticks.forEach(t => { const tr = t.closest('tr'); if (stateFilter && tr.dataset.state !== stateFilter) tr.hidden = true; if (tr.hidden) t.checked = false; });
-    count(); drawMap();
+    count();
   }
   $('#fstate').value = stateFilter;
   $('#fstate').onchange = () => { stateFilter = $('#fstate').value; apply(); };
