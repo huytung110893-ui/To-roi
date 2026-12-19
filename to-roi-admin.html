@@ -543,6 +543,7 @@ function editor() {
     <div style="margin-top:16px"><b>Tuyến phát:</b></div>
     <div class="panel">
       <div class="row"><input type="file" id="file" accept=".xlsx,.xls,.csv"><button id="save">Tạo tuyến phát</button><button class="ghost" id="sample">Tải file mẫu</button></div>
+      <div class="muted" id="need" style="margin-top:8px;color:#9b1c13"></div>
       <div class="muted">Mỗi dòng là một điểm phát. Cột: Stt, Tọa độ (hoặc link Maps), Số lượng tờ rơi, Ghi chú (tên tuyến đường / khu vực). Tổng tờ rơi các điểm không được vượt số lượng tờ rơi của shop.</div></div>
     <div id="emsg"></div>
     <div id="rmsg"></div>
@@ -553,6 +554,13 @@ function editor() {
   let shopLL = null, shopMark = null, locating = Promise.resolve(), points = [], seq = 0;
   const msg = t => $('#emsg').innerHTML = t ? `<div class="msg err">${esc(t)}</div>` : '';
   const say = (html, cls = '') => $('#rmsg').innerHTML = html ? `<div class="msg ${cls}">${html}</div>` : '';
+  // Phải điền đủ thông tin shop và có file tuyến thì mới cho bấm "Tạo tuyến phát"
+  const missing = () => [
+    !$('#sname').value.trim() && 'tên shop', !$('#saddr').value.trim() && 'địa chỉ', !$('#sopen').value && 'ngày khai trương',
+    !$('#scoord').value.trim() && 'tọa độ shop', !(+$('#sflyers').value > 0) && 'số lượng tờ rơi', !(+$('#sstaff').value > 0) && 'số lượng nhân sự',
+    !points.length && 'file tuyến phát'].filter(Boolean);
+  const check = () => { const m = missing(); $('#save').disabled = !!m.length; $('#need').textContent = m.length ? 'Còn thiếu: ' + m.join(', ') + '.' : ''; };
+  document.querySelectorAll('#sname,#saddr,#sopen,#scoord,#sflyers,#sstaff').forEach(el => { el.addEventListener('input', check); el.addEventListener('change', check); });
 
   // Vị trí shop: nhận tọa độ hoặc link Google Maps trong cùng một ô
   async function locateShop() {
@@ -582,7 +590,7 @@ function editor() {
   $('#file').onchange = async e => {
     const f = e.target.files[0]; e.target.value = '';
     if (!f) return;
-    const mine = ++seq; points = []; lines.clearLayers(); say('Đang đọc file...');
+    const mine = ++seq; points = []; check(); lines.clearLayers(); say('Đang đọc file...');
     let rows;
     try {
       if (typeof XLSX === 'undefined') throw 0;
@@ -595,7 +603,7 @@ function editor() {
     const r = TR.rowsToPoints(rows);
     if (r.points.length > 300) return say(`File có ${r.points.length} điểm, tối đa 300 điểm cho một shop.`, 'err');
     if (!r.points.length) return say('Không có điểm nào có tọa độ hợp lệ. Mẫu: 10.7769, 106.7009', 'err');
-    points = r.points; await locating;
+    points = r.points; check(); await locating;
     if (!alive() || mine !== seq) return;
     showPoints();
     say(`Đã đưa <b>${points.length} điểm</b> lên bản đồ.` + (r.bad.length ? `<br><b>Bỏ qua ${r.bad.length} dòng</b> thiếu hoặc sai tọa độ: dòng ${r.bad.join(', ')}.` : ''), r.bad.length ? '' : 'ok');
@@ -608,19 +616,19 @@ function editor() {
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Tuyen phat'); XLSX.writeFile(wb, 'mau-tuyen-phat.xlsx');
   };
 
+  check();
   $('#save').onclick = async () => {
     await locating;
     const text = $('#scoord').value.trim();
     const shop = { name: $('#sname').value.trim(), address: $('#saddr').value.trim(), link: /^https?:/i.test(text) ? text : '', ll: shopLL, opening: $('#sopen').value, flyers: +$('#sflyers').value || 0, staffN: +$('#sstaff').value || 0 };
-    if (!shop.name) return msg('Điền tên Shop / Trung Tâm.');
-    if (!shop.opening) return msg('Chọn ngày khai trương.');
-    if (!shopLL) return msg('Điền tọa độ shop để shop hiện trên bản đồ.');
-    if (!points.length) return msg('Tải file Excel trước.');
+    const need = missing();
+    if (need.length) return msg('Còn thiếu: ' + need.join(', ') + '.');
+    if (!shopLL) return msg('Không đọc được tọa độ shop. Hãy dán dạng 10.7769, 106.7009 hoặc link Google Maps.');
     const sum = points.reduce((n, p) => n + (p.flyers || 0), 0);
     if (shop.flyers && sum > shop.flyers) return msg(`Tổng số tờ rơi các điểm trong file là ${sum}, vượt số lượng tờ rơi của shop (${shop.flyers}). Hãy sửa file hoặc số lượng tờ rơi rồi tạo lại.`);
     msg(''); $('#save').disabled = true;
     try {
-      if ((await TR.api.campaigns()).some(c => shopName(c).toLowerCase() === shop.name.toLowerCase())) { $('#save').disabled = false; return msg(`Shop "${shop.name}" đã có tuyến. Xóa shop đó trước, hoặc đặt tên khác.`); }
+      if ((await TR.api.campaigns()).some(c => shopName(c).toLowerCase() === shop.name.toLowerCase())) { check(); return msg(`Shop "${shop.name}" đã có tuyến. Xóa shop đó trước, hoặc đặt tên khác.`); }
       // Cột "Nhân viên" trong file (nếu có) thì tạo sẵn các bạn đó và giao điểm tương ứng
       const names = [...new Set(points.map(p => p.who).filter(Boolean))];
       const c = await TR.api.addCampaign({ name: shop.name, day: shop.opening, shop }, names);
@@ -629,7 +637,7 @@ function editor() {
       const pts = points.map(p => ({ name: p.name, note: p.note || '', flyers: p.flyers || 0, address: p.address, lat: +p.lat.toFixed(6), lng: +p.lng.toFixed(6), r: p.r, min: p.min, staff: idOf(p.who) }));
       await TR.api.savePlan(c.id, pts, ss.map(s => ({ id: s.id, name: s.name, points: pts.filter(p => p.staff === s.id).map(({ name, note, flyers, address, lat, lng, r, min }) => ({ name, note, flyers, address, lat, lng, r, min })) })));
       justAdded = { name: shop.name, n: pts.length }; query = '';
-    } catch (e) { if (alive()) { $('#save').disabled = false; msg('Tạo tuyến phát thất bại: ' + (e.message || e)); } return; }
+    } catch (e) { if (alive()) { check(); msg('Tạo tuyến phát thất bại: ' + (e.message || e)); } return; }
     showTab('shops');
   };
 }
