@@ -82,22 +82,51 @@ const TR = (() => {
     const iLat = col('lat', 'latitude', 'vi_do'), iLng = col('lng', 'long', 'lon', 'longitude', 'kinh_do');
     const iName = col('ten', 'name', 'ten_diem', 'diem', 'dia_diem'), iAddr = col('dia_chi', 'address', 'diachi');
     const iR = col('ban_kinh', 'bk', 'radius', 'ban_kinh_m'), iMin = col('phut', 'so_phut', 'thoi_gian', 'min', 'thoi_gian_phut');
-    const iNote = col('ghi_chu', 'note', 'tuyen_duong', 'khu_vuc', 'tuyen', 'khu');
-    const iFly = col('so_luong_to_roi', 'so_to_roi', 'to_roi', 'so_to', 'so_luong', 'sl', 'to');
-    const iWho = col('nhan_vien', 'nv', 'nguoi_phat', 'ban', 'phan_cong');
+    const iNote = col('ghi_chu', 'note', 'tuyen_duong', 'khu_vuc', 'khu_vuc_dia_diem', 'tuyen', 'khu');
+    const iFly = col('so_luong_to_roi', 'so_to_roi', 'sl_to_roi', 'to_roi', 'so_to', 'so_luong', 'sl', 'to');
+    const iWho = col('nhan_vien', 'nv', 'nhan_su', 'nguoi_phat', 'ban', 'phan_cong');
+    const iDate = col('ngay', 'ngay_phat', 'date'), iSess = col('buoi', 'ca'), iLead = col('lead', 'leader', 'truong_nhom');
+    let date = '', session = '', lead = '';   // ô gộp trong Excel chỉ có chữ ở dòng đầu: các dòng dưới lấy theo dòng trên
     const hasHead = !(rows[0] || []).some(c => findLL(c));
     const points = [], bad = [];
     rows.forEach((r, i) => {
       if ((hasHead && !i) || !r.some(c => String(c ?? '').trim())) return;
+      const cell = k => k >= 0 ? String(r[k] ?? '').trim() : '';
+      if (cell(iDate) && cell(iDate) !== date) { date = cell(iDate); session = ''; lead = ''; }
+      if (cell(iSess) && cell(iSess) !== session) { session = cell(iSess); lead = ''; }
+      if (cell(iLead)) lead = cell(iLead);
       const num = k => k >= 0 ? parseFloat(String(r[k] ?? '').replace(',', '.')) : NaN;
       let ll = !isNaN(num(iLat)) && !isNaN(num(iLng)) ? [num(iLat), num(iLng)] : null;
       for (const c of r) { if (ll) break; ll = findLL(c); }
       if (!inVN(ll)) return bad.push(i + 1);
       const text = k => k >= 0 ? String(r[k] ?? '').trim() : '';
       points.push({ name: text(iName) || `Điểm ${points.length + 1}`, address: text(iAddr), note: text(iNote), flyers: Math.max(0, Math.round(num(iFly)) || 0), lat: ll[0], lng: ll[1],
-        r: num(iR) > 0 ? Math.round(num(iR)) : DEF_R, min: num(iMin) >= 0 ? num(iMin) : DEF_MIN, who: text(iWho) });
+        r: num(iR) > 0 ? Math.round(num(iR)) : DEF_R, min: num(iMin) >= 0 ? num(iMin) : DEF_MIN,
+        date, session, lead, who: /^\d+$/.test(text(iWho)) ? '' : text(iWho), team: text(iWho) });
     });
     return { points, bad };
+  }
+
+  // Đọc file Excel / CSV thành các dòng chữ. Ô hyperlink lấy địa chỉ thật, ô ngày đổi về dd/mm/yyyy
+  async function readRows(f) {
+    const wb = /\.csv$/i.test(f.name) ? XLSX.read(await f.text(), { type: 'string', raw: true }) : XLSX.read(await f.arrayBuffer(), { type: 'array', cellNF: true });
+    const ws = wb.Sheets[wb.SheetNames[0]];
+    Object.keys(ws).filter(k => k[0] !== '!').forEach(k => {
+      const c = ws[k];
+      if (c.l && /^https?:/i.test(c.l.Target || '')) { c.t = 's'; c.v = c.l.Target; delete c.w; }
+      else if (c.t === 'n' && c.z && XLSX.SSF.is_date(c.z)) c.w = XLSX.SSF.format('dd/mm/yyyy', c.v);
+    });
+    return XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '' });
+  }
+  // File Excel mẫu theo đúng form báo cáo (cột Khu vực / địa điểm thay bằng Tọa độ, app tự điền tên khu vực)
+  function downloadSample() {
+    const rows = [['STT', 'Ngày', 'Buổi', 'Tọa độ', 'Ghi chú', 'Lead', 'Nhân sự', 'SL tờ rơi']];
+    const ll = ['10.7295, 106.7219', '10.7312, 106.7185', '10.7338, 106.7241', '10.7360, 106.7203', '10.7421, 106.7338', '10.7445, 106.7302', '10.7478, 106.7265', '10.7502, 106.7101'];
+    ll.forEach((c, i) => rows.push([i ? '' : 1, i ? '' : '22/12/2026', i === 0 ? 'Sáng' : i === 4 ? 'Chiều' : '', c, i ? '' : 'Chợ Tân Mỹ', i % 4 ? '' : i ? 'Trần Thị B' : 'Nguyễn Văn A', 'Nhân sự ' + (i % 4 + 1), i % 4 ? '' : 500]));
+    const ws = XLSX.utils.aoa_to_sheet(rows), span = (col, from, to) => ({ s: { r: from, c: col }, e: { r: to, c: col } });
+    ws['!merges'] = [span(0, 1, 8), span(1, 1, 8), span(2, 1, 4), span(2, 5, 8), span(5, 1, 4), span(5, 5, 8), span(7, 1, 4), span(7, 5, 8)];
+    ws['!cols'] = [6, 14, 10, 28, 30, 18, 18, 12].map(wch => ({ wch }));
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Tuyen phat'); XLSX.writeFile(wb, 'mau-phat-to-roi.xlsx');
   }
 
   /* ---------- Dữ liệu: Supabase nếu có config.js, nếu không thì chạy thử ngay trên máy này ---------- */
@@ -284,6 +313,6 @@ const TR = (() => {
     return m;
   }
 
-  return { shopMarker, GAP_MS, LOST_MS, MAX_ACC, DEF_R, DEF_MIN, COLORS, STATUS, esc, dist, norm, analyze, parseCoords, coordsFromLink, rowsToPoints,
+  return { shopMarker, GAP_MS, LOST_MS, MAX_ACC, DEF_R, DEF_MIN, COLORS, STATUS, esc, dist, norm, analyze, parseCoords, coordsFromLink, rowsToPoints, readRows, downloadSample,
     fmtDur, fmtDist, fmtTime, demo, upCode, api: demo ? demoApi() : supabaseApi(), baseMap, pin };
 })();
