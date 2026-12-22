@@ -265,6 +265,9 @@ const TR = (() => {
       : L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap', referrerPolicy: 'strict-origin-when-cross-origin' });
     const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, maxNativeZoom: 18, attribution: 'Ảnh vệ tinh © Esri' });
     sat.addTo(m);
+    // nhãn chủ quyền: ảnh nền không ghi tên hai quần đảo
+    [['Hoàng Sa', 16.5, 112], ['Trường Sa', 10, 114]].forEach(([ten, lat, lng]) => L.marker([lat, lng], { interactive: false, keyboard: false, icon: L.divIcon({ className: '', iconSize: [0, 0],
+      html: `<div style="position:absolute;transform:translate(-50%,-50%);white-space:nowrap;text-align:center;color:#fff;font:700 12px/1.3 sans-serif;text-shadow:0 0 3px #000,0 0 3px #000,0 0 3px #000">Quần đảo ${ten}<br>(Việt Nam)</div>` }) }).addTo(m));
     L.control.layers({ 'Đường phố': street, 'Vệ tinh': sat }).addTo(m);
     return m;
   }
