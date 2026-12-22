@@ -566,13 +566,13 @@ async function shopsTab() {
       <div class="row"><label>Tình trạng <select id="fstate"><option value="">Tất cả</option><option value="run">Đang triển khai</option><option value="done">Hoàn tất</option></select></label>
         <label class="row" style="gap:6px"><input type="checkbox" class="tick" id="all"> Chọn tất cả</label>
         <button class="bad" id="delsel" hidden></button></div>
-      <div class="tw"><table class="shoptable"><tr><th></th><th>Shop / Trung tâm</th><th>Ngày phát</th><th>Tổng điểm</th><th>Maps / tuyến đường / khu vực</th><th>Tình trạng</th></tr>${rows.map((x, i) => `<tr data-state="${dayState(x.c.shop && x.c.shop.opening)}" data-q="${esc(norm(shopName(x.c) + ' ' + shopAddr(x.c)))}">
+      <div class="tw"><table class="shoptable"><tr><th></th><th>Shop / Trung tâm</th><th>Ngày phát</th><th>Tình trạng</th><th>Tổng điểm</th><th>Maps / tuyến đường / khu vực</th></tr>${rows.map((x, i) => `<tr data-state="${dayState(x.c.shop && x.c.shop.opening)}" data-q="${esc(norm(shopName(x.c) + ' ' + shopAddr(x.c)))}">
         <td><input type="checkbox" class="tick" data-tick="${i}" aria-label="Chọn ${esc(shopName(x.c))}"></td>
         <td style="min-width:150px"><b>${esc(shopName(x.c))}</b>${shopAddr(x.c) ? `<div class="muted">Địa chỉ: ${esc(shopAddr(x.c))}</div>` : ''}</td>
         <td>${x.c.day ? fmtDay(x.c.day) : `<input type="date" data-day="${i}">`}</td>
+        <td>${dayStatus(x.c.shop && x.c.shop.opening)}</td>
         <td style="min-width:110px"><b>${(x.c.points || []).length}</b> điểm</td>
-        <td style="min-width:150px" ><div id="mp${i}">${mapLinks(x, i)}</div><button class="ghost" data-cpall="${i}" style="margin-top:6px;padding:5px 10px;font-size:13px">Sao chép tất cả link</button></td>
-        <td>${dayStatus(x.c.shop && x.c.shop.opening)}</td></tr>`).join('')}</table></div></div>`, rows.map(x => x.c));
+        <td style="min-width:150px" ><div id="mp${i}">${mapLinks(x, i)}</div><button class="ghost" data-cpall="${i}" style="margin-top:6px;padding:5px 10px;font-size:13px">Sao chép tất cả link</button></td></tr>`).join('')}</table></div></div>`, rows.map(x => x.c));
   document.querySelector('.shoptable').onclick = e => {
     const b = e.target.closest('[data-cp1]'); if (!b) return;
     const [i, k] = b.dataset.cp1.split(':');
