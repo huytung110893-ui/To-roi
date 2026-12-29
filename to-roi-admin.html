@@ -27,10 +27,13 @@ input.tick:checked{background:#23805f}input.tick:checked::after{content:'✓';co
 .rtitle{font-size:20px;margin:0;color:#1d6b50}
 .rhead{position:relative;text-align:center}.rhead #copyimg{position:absolute;right:20px;top:50%;transform:translateY(-50%)}@media (max-width:640px){.rhead #copyimg{position:static;transform:none;margin-top:10px}}
 .card.rhead,.card.report{padding:20px}
+/* Báo cáo chia 2 tab: kế hoạch (bảng) và bản đồ. Copy gửi Zalo chụp đúng tab đang mở */
+.tabs.rvtabs{width:fit-content;margin:12px auto 0;padding:4px;gap:4px;border-radius:12px}.tabs.rvtabs button{font-size:13px;padding:5px 12px;border-radius:9px}
+#shot:not(.vmap) .rmap{display:none}#shot.vmap :is(.facts,.msg,.tw){display:none}
 .rtop{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding-bottom:12px;border-bottom:2px solid #23805f}.rtop h2{font-size:19px;margin:0}
 .facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:10px;margin:14px 0 18px}.facts div{background:#f4f8f6;border-radius:12px;padding:9px 12px;color:#5d6b65;font-size:12px}.facts b{display:block;font-size:16px;color:#17211d}
 .rmap{width:100%;height:520px;margin-top:16px;border-radius:12px;isolation:isolate}
-.rform{min-width:720px;font:inherit}.rform th,.rform td{border:1px solid #cfdcd5;padding:9px 11px}.rform th{background:#23805f;border-color:#4a9a7d;color:#fff;font-size:14px;font-weight:700;text-align:center}.rform .c{text-align:center}.rform a{color:inherit;text-decoration:none}
+.rform{min-width:720px;font:inherit}.rform th,.rform td{border:1px solid #cfdcd5;padding:9px 11px}.rform tr.ses>td{border-top:3px solid #0f3d2e}.rform th{background:#23805f;border-color:#4a9a7d;color:#fff;font-size:14px;font-weight:700;text-align:center}.rform .c{text-align:center}.rform a{color:inherit;text-decoration:none}
 body.capturing .wrap{width:1000px;max-width:1000px}body.capturing #shot{padding:1px 12px;background:#f1f5f3}body.capturing .card{box-shadow:none}body.capturing .rmap{height:560px}body.capturing .tw{overflow:visible}body.capturing .rmap .leaflet-control-zoom,body.capturing .rmap .leaflet-control-layers{display:none}body.capturing #copyimg{display:none}
 .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}@media (max-width:640px){.stats{grid-template-columns:repeat(2,1fr)}}
 .stat{background:#fff;border:1px solid #e1e8e4;border-radius:14px;padding:12px;color:#5d6b65;font-size:13px}
@@ -109,6 +112,7 @@ const $ = s => document.querySelector(s);
 const esc = TR.esc, norm = TR.norm;
 let map = null, layer = null, timer = null, view = 0, tab = 'list';
 let reportMaps = [];
+let reportView = 'plan';   // tab đang mở trong mục Báo cáo
 let query = '';            // shop đang chọn ở ô tìm, dùng chung cho 3 tab
 let onSearch = () => {};   // mỗi tab tự quy định lọc thế nào
 let stateFilter = '', justAdded = '';
@@ -293,7 +297,7 @@ function formRows(x) {
       list.forEach(({ p, i }, k) => {
         const place = p.note || areaCache[skey(p)] || labelOf(p, i);   // có ghi chú thì hiện ghi chú thay cho tên theo tọa độ
         const who = (x.ss.find(y => y.id === p.staff) || {}).name || p.team || '';
-        html += '<tr>' + (newDay && !k ? `<td rowspan="${size}" class="c">${n}</td><td rowspan="${size}" class="c">${esc(d) || '—'}</td>` : '') +
+        html += (k ? '<tr>' : '<tr class="ses">') + (newDay && !k ? `<td rowspan="${size}" class="c">${n}</td><td rowspan="${size}" class="c">${esc(d) || '—'}</td>` : '') +
           (k ? '' : `<td rowspan="${list.length}" class="c">${esc(s) || '—'}</td>`) +
           `<td><a href="${mapUrl(p)}" target="_blank" rel="noopener">${i + 1}. ${esc(place)}</a></td><td>${esc(p.lead || '') || '—'}</td><td>${esc(who) || '—'}</td>` +
           (k ? '' : `<td rowspan="${list.length}" class="c"><b>${flyers || '—'}</b></td>`) + '</tr>';
@@ -445,12 +449,13 @@ async function reportTab() {
       <div class="tw"><table class="rform"><thead><tr><th>STT</th><th>Ngày</th><th>Buổi</th><th>Khu vực / Địa điểm</th><th>Lead</th><th>Nhân sự</th><th>SL tờ rơi</th></tr></thead><tbody id="rt${i}">${formRows(x)}</tbody></table></div>
       <div class="rmap" id="rmap${i}"></div></div>`;
   };
-  shell(`<div id="shot"><div class="card rhead">
-      <h2 class="rtitle">Báo cáo kế hoạch Phát tờ rơi</h2><div class="muted">Ngày lập: ${new Date().toLocaleDateString('vi-VN')}</div><button id="copyimg">Copy gửi Zalo</button></div>
+  shell(`<div class="tabs rvtabs"><button data-rv="plan">Báo cáo kế hoạch</button><button data-rv="map">Bản đồ</button></div><div id="shot"><div class="card rhead">
+      <h2 class="rtitle" id="rvtitle"></h2><div class="muted">Ngày lập: ${new Date().toLocaleDateString('vi-VN')}</div><button id="copyimg">Copy gửi Zalo</button></div>
     ${rows.map(card).join('')}</div>`, rows.map(x => x.c));
   my = view;
   const bounds = rows.map(x => { const p = shopPoints(x).concat(x.items.flatMap(y => y.a.pts.slice(-300).map(q => [q.lat, q.lng]))); return p.length ? L.latLngBounds(p) : L.latLngBounds([[10.77, 106.69], [10.78, 106.7]]); });
-  const refit = () => reportMaps.forEach((m, i) => { m.invalidateSize(); m.fitBounds(bounds[i].pad(.15), { animate: false, maxZoom: 17 }); spreadLabels(m); });
+  const refit = () => reportMaps.forEach((m, i) => { m.invalidateSize(); if (!m.getContainer().offsetWidth) return;   // bản đồ đang ẩn thì để lúc hiện mới canh
+    m.fitBounds(bounds[i].pad(.15), { animate: false, maxZoom: 17 }); spreadLabels(m); });
   const labels = [];   // cập nhật nhãn trên bản đồ khi tra xong tên đường
   const tidy = () => reportMaps.forEach(spreadLabels);
   reportMaps = rows.map((x, i) => {
@@ -475,9 +480,17 @@ async function reportTab() {
   reportMaps.forEach(m => m.on('zoomend', () => spreadLabels(m)));
   tidy();
   onSearch = () => {
-    filterRows(); reportMaps.forEach(m => m.invalidateSize());
+    filterRows(); refit();
   };
-  onSearch();
+  const showView = v => {
+    reportView = v;
+    $('#shot').classList.toggle('vmap', v === 'map');
+    $('#rvtitle').textContent = v === 'map' ? 'Bản đồ Phát tờ rơi' : 'Báo cáo kế hoạch Phát tờ rơi';
+    document.querySelectorAll('[data-rv]').forEach(b => b.classList.toggle('on', b.dataset.rv === v));
+    refit();
+  };
+  document.querySelectorAll('[data-rv]').forEach(b => b.onclick = () => showView(b.dataset.rv));
+  filterRows(); showView(reportView);
   $('#copyimg').onclick = () => copyReport($('#copyimg'), refit, () => my === view);
 }
 function stateOf(s, a) {
@@ -624,7 +637,7 @@ function editor() {
     <div class="panel">
       <div class="row"><input type="file" id="file" accept=".xlsx,.xls,.csv"><button id="save">Tạo tuyến phát</button><button class="ghost" id="sample">Tải file mẫu</button></div>
       <div class="muted" id="need" style="margin-top:8px;color:#9b1c13"></div>
-      <div class="muted">Mỗi dòng là một điểm phát. Cột: STT, Ngày, Buổi, Tọa độ (hoặc link Maps), Ghi chú, Lead, Nhân sự, SL tờ rơi (xem file mẫu). Khu vực / địa điểm lấy theo Ghi chú, để trống thì app tự điền theo tọa độ. Tổng tờ rơi các điểm không được vượt số lượng tờ rơi của shop.</div></div>
+      <div class="muted">Mỗi dòng là một điểm phát. Cột: STT, Ngày, Buổi, Tọa độ (hoặc link Maps), Ghi chú, Lead, Nhân sự, SL tờ rơi (xem file mẫu). Khu vực / địa điểm lấy theo Ghi chú, để trống thì app tự điền theo tọa độ. Tổng tờ rơi trong file phải bằng đúng số lượng tờ rơi điền ở trên.</div></div>
     <div id="emsg"></div>
     <div id="rmsg"></div>
     <div id="map" style="margin-top:12px"></div></div>`);
@@ -639,7 +652,12 @@ function editor() {
     !$('#sname').value.trim() && 'tên shop', !$('#saddr').value.trim() && 'địa chỉ', !$('#sopen').value && 'ngày khai trương',
     !$('#scoord').value.trim() && 'tọa độ shop', !(+$('#sflyers').value > 0) && 'số lượng tờ rơi', !(+$('#sstaff').value > 0) && 'số lượng nhân sự',
     !points.length && 'file tuyến phát'].filter(Boolean);
-  const check = () => { const m = missing(); $('#save').disabled = !!m.length; $('#need').textContent = m.length ? 'Còn thiếu: ' + m.join(', ') + '.' : ''; };
+  // Tổng tờ rơi trong file Excel phải bằng đúng số lượng tờ rơi điền trên app (số nhân sự thì không cần khớp)
+  const mismatch = () => {
+    const want = +$('#sflyers').value || 0, sum = points.reduce((n, p) => n + (p.flyers || 0), 0);
+    return points.length && want > 0 && sum !== want ? `Số tờ rơi chưa khớp: file Excel có tổng ${sum}, trên app điền ${want}. Hãy sửa file hoặc số lượng tờ rơi cho bằng nhau.` : '';
+  };
+  const check = () => { const m = missing(), w = mismatch(); $('#save').disabled = !!(m.length || w); $('#need').textContent = [m.length ? 'Còn thiếu: ' + m.join(', ') + '.' : '', w].filter(Boolean).join(' '); };
   document.querySelectorAll('#sname,#saddr,#sopen,#scoord,#sflyers,#sstaff').forEach(el => { el.addEventListener('input', check); el.addEventListener('change', check); });
 
   // Vị trí shop: nhận tọa độ hoặc link Google Maps trong cùng một ô
@@ -699,8 +717,7 @@ function editor() {
     const need = missing();
     if (need.length) return msg('Còn thiếu: ' + need.join(', ') + '.');
     if (!shopLL) return msg('Không đọc được tọa độ shop. Hãy dán dạng 10.7769, 106.7009 hoặc link Google Maps.');
-    const sum = points.reduce((n, p) => n + (p.flyers || 0), 0);
-    if (shop.flyers && sum > shop.flyers) return msg(`Tổng số tờ rơi các điểm trong file là ${sum}, vượt số lượng tờ rơi của shop (${shop.flyers}). Hãy sửa file hoặc số lượng tờ rơi rồi tạo lại.`);
+    if (mismatch()) return msg(mismatch());
     msg(''); $('#save').disabled = true;
     try {
       if ((await TR.api.campaigns()).some(c => shopName(c).toLowerCase() === shop.name.toLowerCase())) { check(); return msg(`Shop "${shop.name}" đã có tuyến. Xóa shop đó trước, hoặc đặt tên khác.`); }

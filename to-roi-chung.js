@@ -99,8 +99,10 @@ const TR = (() => {
       let ll = !isNaN(num(iLat)) && !isNaN(num(iLng)) ? [num(iLat), num(iLng)] : null;
       for (const c of r) { if (ll) break; ll = findLL(c); }
       if (!inVN(ll)) return bad.push(i + 1);
+      // số tờ rơi là số nguyên: bỏ dấu ngăn cách hàng nghìn ("1.000", "1,000" là một nghìn)
+      const count = k => Math.max(0, Math.round(parseFloat(String(r[k] ?? '').replace(/[.,\s](?=\d{3}(?!\d))/g, '').replace(',', '.'))) || 0);
       const text = k => k >= 0 ? String(r[k] ?? '').trim() : '';
-      points.push({ name: text(iName) || `Điểm ${points.length + 1}`, address: text(iAddr), note: text(iNote), flyers: Math.max(0, Math.round(num(iFly)) || 0), lat: ll[0], lng: ll[1],
+      points.push({ name: text(iName) || `Điểm ${points.length + 1}`, address: text(iAddr), note: text(iNote), flyers: count(iFly), lat: ll[0], lng: ll[1],
         r: num(iR) > 0 ? Math.round(num(iR)) : DEF_R, min: num(iMin) >= 0 ? num(iMin) : DEF_MIN,
         date, session, lead, who: /^\d+$/.test(text(iWho)) ? '' : text(iWho), team: text(iWho) });
     });
