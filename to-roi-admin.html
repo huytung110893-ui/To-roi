@@ -465,7 +465,7 @@ async function reportTab() {
     });
     x.items.forEach(({ s, a }, k) => {
       const col = TR.COLORS[k % TR.COLORS.length];
-      (s.points || []).forEach((g, j) => { L.circle([g.lat, g.lng], { radius: g.r, color: col, weight: 2, fillOpacity: .1, interactive: false }).addTo(m); const no = (x.c.points || []).findIndex(q => skey(q) === skey(g)); L.marker([g.lat, g.lng], { icon: TR.pin((no < 0 ? j : no) + 1, TR.STATUS[a.stops[j].status][0]) }).bindTooltip(esc(`${s.name} · ${g.name}`)).addTo(m); });
+      (s.points || []).forEach((g, j) => { L.circle([g.lat, g.lng], { radius: g.r, color: col, weight: 2, fillOpacity: .1, interactive: false }).addTo(m); const no = (x.c.points || []).findIndex(q => skey(q) === skey(g)); L.marker([g.lat, g.lng], { icon: TR.pin((no < 0 ? j : no) + 1, '#dc2626', 18) }).bindTooltip(esc(`${s.name} · ${g.name}`)).addTo(m); });
       if (a.pts.length) L.polyline(a.pts.slice(-600).map(p => [p.lat, p.lng]), { color: col, weight: 2, opacity: .7, interactive: false }).addTo(m);
     });
     if (x.c.shop && x.c.shop.ll) TR.shopMarker(x.c.shop.ll, shopName(x.c), null, { scale: .65, lab: .8, pts: () => (x.c.points || []).map(g => [g.lat, g.lng]) }).addTo(m);
@@ -753,7 +753,7 @@ function renderDetail() {
 /* ---------- Theo dõi trực tiếp ---------- */
 function renderLive() {
   if (!cur.ss.length) { $('#body').innerHTML = '<div class="card muted">Chưa có nhân viên.</div>'; return; }
-  $('#body').innerHTML = `<div id="sum"></div><div class="card"><h2>Bản đồ</h2><div class="muted">Vòng tròn = vùng được tính, màu viền theo từng bạn. Chấm xanh lá = đạt, cam = đang ở / chưa đủ giờ, xám = chưa tới. Ô vuông = vị trí mới nhất của bạn đó.</div><div class="map" id="lmap" style="height:56vh"></div></div><div id="detail"></div>`;
+  $('#body').innerHTML = `<div id="sum"></div><div class="card"><h2>Bản đồ</h2><div class="muted">Vòng tròn = vùng được tính, màu viền theo từng bạn. Chấm đỏ viền trắng = điểm phát (bấm vào để xem đã đạt hay chưa). Ô vuông = vị trí mới nhất của bạn đó.</div><div class="map" id="lmap" style="height:56vh"></div></div><div id="detail"></div>`;
   map = TR.baseMap('lmap'); layer = L.layerGroup().addTo(map);
   const ps = shopPoints(cur);
   if (ps.length) map.fitBounds(L.latLngBounds(ps).pad(.2), { maxZoom: 17 }); else map.setView([10.7769, 106.7009], 13);

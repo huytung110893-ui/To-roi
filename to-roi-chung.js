@@ -273,7 +273,8 @@ const TR = (() => {
   }
   const COLORS = ['#2563eb', '#dc2626', '#9333ea', '#ea580c', '#0d9488', '#be185d', '#4d7c0f', '#0369a1'];
   const STATUS = { done: ['#23805f', 'Đã đạt'], here: ['#f59e0b', 'Đang ở điểm'], part: ['#ea580c', 'Đã tới, chưa đủ giờ'], wait: ['#8a96a0', 'Chưa tới'] };
-  const pin = (n, color, sz) => L.divIcon({ className: '', iconSize: [sz || 26, sz || 26], html: `<div class="pin" style="background:${color}${sz ? `;width:${sz}px;height:${sz}px;font-size:${Math.round(sz / 2)}px` : ''}">${esc(n)}</div>` });
+  // Ghim điểm phát luôn nền đỏ viền trắng; tham số màu chỉ còn giữ để các chỗ đang gọi không phải đổi
+  const pin = (n, _color, sz) => L.divIcon({ className: '', iconSize: [sz || 26, sz || 26], html: `<div class="pin" style="box-sizing:border-box;background:#dc2626;border:2px solid #fff${sz ? `;width:${sz}px;height:${sz}px;font-size:${Math.round(sz / 2)}px` : ''}">${esc(n)}</div>` });
 
   // Dấu + xanh nằm đúng tọa độ shop, tên shop trong vòng tròn có mũi tên chỉ vào shop (giống app roadshow).
   // Vòng tròn tên shop tự chọn phía (trên / phải / trái / dưới) ít đè lên các điểm phát nhất.
