@@ -163,7 +163,6 @@ const TR = (() => {
       async end(code) { const d = db(), s = byCode(d, code); if (s) s.ended_at = new Date().toISOString(); save(d); },
       // --- quản lý ---
       async session() { return true; }, async login() {}, async logout() {},
-      async checkPassword() { return true; },   // chạy thử không có tài khoản nên không có mật khẩu để so
       async resolveLink() { return null; },
       async campaigns() { return db().campaigns.slice().reverse(); },
       async addCampaign(c, names) {
@@ -184,10 +183,11 @@ const TR = (() => {
         save(d);
       },
       async resetStaff(sid) { const d = db(), s = d.staff.find(x => x.id === sid); s.started_at = null; s.ended_at = null; d.locs = d.locs.filter(l => l.staff_id !== sid); d.reports = d.reports.filter(r => r.staff_id !== sid); save(d); },
-      async deleteCampaign(cid) {
-        const d = db(), gone = new Set(d.staff.filter(s => s.campaign_id === cid).map(s => s.id));
-        d.campaigns = d.campaigns.filter(c => c.id !== cid); d.staff = d.staff.filter(s => !gone.has(s.id));
+      async deleteCampaigns(cids) {   // chạy thử: không kiểm tra mật khẩu
+        const d = db(), gone = new Set(d.staff.filter(s => cids.includes(s.campaign_id)).map(s => s.id));
+        d.campaigns = d.campaigns.filter(c => !cids.includes(c.id)); d.staff = d.staff.filter(s => !gone.has(s.id));
         d.locs = d.locs.filter(l => !gone.has(l.staff_id)); d.reports = d.reports.filter(r => !gone.has(r.staff_id)); save(d);
+        return true;
       },
       async locations(sid, after) { return db().locs.filter(l => l.staff_id === sid && l.id > after); },
       async reports(cid) { const d = db(), ids = new Set(d.staff.filter(s => s.campaign_id === cid).map(s => s.id)); return d.reports.filter(r => ids.has(r.staff_id)); }
@@ -207,15 +207,6 @@ const TR = (() => {
       async session() { return !!(await sb.auth.getSession()).data.session; },
       async login(email, password) { ok(await sb.auth.signInWithPassword({ email, password })); },
       async logout() { await sb.auth.signOut(); },
-      // Đúng mật khẩu của tài khoản đang đăng nhập hay không; mất mạng, hết phiên... thì báo lỗi
-      async checkPassword(password) {
-        const { session } = ok(await sb.auth.getSession());
-        if (!session) throw new Error('Phiên đăng nhập đã hết, hãy đăng nhập lại');
-        const { error } = await sb.auth.signInWithPassword({ email: session.user.email, password });
-        if (error && (error.code === 'invalid_credentials' || /invalid login credentials/i.test(error.message))) return false;
-        if (error) throw error;
-        return true;
-      },
       async resolveLink(url) {
         if (!/^https?:\/\/(maps\.app\.goo\.gl\/|goo\.gl\/maps\/)/i.test(url)) return null;
         const data = ok(await sb.functions.invoke('dynamic-responder', { body: { urls: [url] } }));
@@ -242,7 +233,8 @@ const TR = (() => {
         ok(await sb.from('tr_reports').delete().eq('staff_id', sid));
         ok(await sb.from('tr_staff').update({ started_at: null, ended_at: null }).eq('id', sid));
       },
-      async deleteCampaign(cid) { ok(await sb.from('tr_campaigns').delete().eq('id', cid)); },
+      // Máy chủ so mật khẩu xóa rồi mới xóa: trả về false nếu sai mật khẩu
+      async deleteCampaigns(cids, password) { return ok(await sb.rpc('tr_delete_campaigns', { p_ids: cids, p_password: password })); },
       async locations(sid, after) {
         const all = [];
         for (;;) { // Supabase trả tối đa 1000 dòng mỗi lần
