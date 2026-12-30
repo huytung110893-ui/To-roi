@@ -65,7 +65,7 @@ code{background:#eef3f0;padding:3px 8px;border-radius:6px;word-break:break-all;f
 .alert{padding:9px 13px;border-radius:10px;margin:6px 0;font-size:14px;background:#fde2e0;color:#7a130c;font-weight:600}
 body.capturing .alert{display:none}
 .askpw{width:min(440px,calc(100% - 28px));border:0;border-radius:20px;padding:20px;color:inherit;box-shadow:0 20px 60px rgba(0,0,0,.35)}.askpw::backdrop{background:rgba(10,30,22,.55)}
-.askpw h2{color:#b42318;margin:0 0 8px}.askpw ul{margin:8px 0;padding-left:20px;max-height:160px;overflow:auto}.askpw input{width:100%;margin-top:12px}.askpw .row{justify-content:flex-end;margin-top:14px}
+.askpw h2{color:#b42318;margin:0 0 8px}.askpw ul{margin:8px 0;padding-left:20px;max-height:160px;overflow:auto}.askpw input{width:100%;margin-top:12px}.askpw input:not(:placeholder-shown){-webkit-text-security:disc}.askpw .row{justify-content:flex-end;margin-top:14px}
 /* ===== LOOK AI: chỉ đổi màu sắc, hiệu ứng (giống admin.html / index.html). Xóa khối này là về giao diện cũ =====
    Không đặt backdrop-filter/transform lên .hdr và .card vì sẽ che mất danh sách xổ xuống bên trong */
 :root{--brand:#23805f;--grad:linear-gradient(135deg,#23805f,#2c8a69)}
@@ -541,7 +541,7 @@ function askDeletePassword(list) {
     box.innerHTML = `<form><h2>Xóa ${list.length} shop</h2>
       <ul>${list.map(x => `<li><b>${esc(shopName(x.c))}</b></li>`).join('')}</ul>
       <div class="muted">Xóa cả điểm phát và toàn bộ lịch sử vị trí, không hoàn tác được.</div>
-      <input type="password" placeholder="${TR.demo ? 'Chạy thử: nhập gì cũng được' : 'Nhập mật khẩu xóa shop'}" aria-label="Mật khẩu" autocomplete="new-password">
+      <input type="${CSS.supports('-webkit-text-security', 'disc') ? 'text' : 'password'}" placeholder="${TR.demo ? 'Chạy thử: nhập gì cũng được' : 'Nhập mật khẩu xóa shop'}" aria-label="Mật khẩu" autocomplete="off" autocapitalize="off" spellcheck="false">
       <div class="msg err" role="alert" hidden></div>
       <div class="row"><button type="button" class="ghost">Hủy</button><button type="submit" class="bad">Xóa</button></div></form>`;
     const inp = box.querySelector('input'), err = box.querySelector('.msg'), go = box.querySelector('[type=submit]');
