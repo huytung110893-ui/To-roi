@@ -257,13 +257,28 @@ const TR = (() => {
     const street = location.protocol === 'file:'
       ? L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Bản đồ © Esri' })
       : L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap', referrerPolicy: 'strict-origin-when-cross-origin' });
-    // dùng máy chủ wayback: DNS một số nhà mạng trỏ server.arcgisonline.com vào địa chỉ không phản hồi, làm ảnh vệ tinh trắng trơn
-    const sat = L.tileLayer('https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom: 19, maxNativeZoom: 18, attribution: 'Ảnh vệ tinh © Esri' });
+    // Nền chính: ảnh vệ tinh kèm lớp đường và tên đường
+    const esri = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
+    const image = L.tileLayer(esri + 'World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, maxNativeZoom: 18, attribution: 'Ảnh vệ tinh © Esri' });
+    const roads = L.tileLayer(esri + 'Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 });
+    const sat = L.layerGroup([image, roads]);
+    // Dự phòng (ảnh trơn, không có đường): DNS một số nhà mạng trỏ server.arcgisonline.com vào địa chỉ không phản hồi
+    const backup = L.tileLayer('https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, maxNativeZoom: 18, attribution: 'Ảnh vệ tinh © Esri' });
+    let loaded = false, switched = false, errors = 0, timer;
+    const useBackup = () => {
+      clearTimeout(timer);
+      if (loaded || switched || !m.hasLayer(sat)) return;
+      switched = true; // chỉ tự chuyển một lần, người dùng chọn lại thì giữ nguyên
+      m.removeLayer(sat); backup.addTo(m);
+    };
+    image.on('loading', () => { if (!loaded && !switched) { clearTimeout(timer); timer = setTimeout(useBackup, 8000); } });
+    image.on('tileload', () => { loaded = true; clearTimeout(timer); });
+    image.on('tileerror', () => { if (++errors >= 4) useBackup(); });
     sat.addTo(m);
     // nhãn chủ quyền: ảnh nền không ghi tên hai quần đảo
     [['Hoàng Sa', 16.5, 112], ['Trường Sa', 10, 114]].forEach(([ten, lat, lng]) => L.marker([lat, lng], { interactive: false, keyboard: false, icon: L.divIcon({ className: '', iconSize: [0, 0],
       html: `<div style="position:absolute;transform:translate(-50%,-50%);white-space:nowrap;text-align:center;color:#fff;font:700 12px/1.3 sans-serif;text-shadow:0 0 3px #000,0 0 3px #000,0 0 3px #000">Quần đảo ${ten}<br>(Việt Nam)</div>` }) }).addTo(m));
-    L.control.layers({ 'Đường phố': street, 'Vệ tinh': sat }).addTo(m);
+    L.control.layers({ 'Vệ tinh': sat, 'Vệ tinh dự phòng': backup, 'Đường phố': street }).addTo(m);
     return m;
   }
   const COLORS = ['#2563eb', '#dc2626', '#9333ea', '#ea580c', '#0d9488', '#be185d', '#4d7c0f', '#0369a1'];
