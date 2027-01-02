@@ -52,7 +52,10 @@ code{background:#eef3f0;padding:3px 8px;border-radius:6px;word-break:break-all;f
 .ptlabel{background:#fff;border:1px solid #dc2626;color:#b91c1c;font-weight:700;font-size:12px;padding:2px 6px;box-shadow:0 1px 4px rgba(0,0,0,.25)}.ptlabel:before{display:none}.ptlabel.sm{font-size:10px;padding:1px 4px}
 .pin{width:26px;height:26px;border-radius:50%;border:2px solid #fff;color:#fff;font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 5px rgba(0,0,0,.4)}
 .sq{width:30px;height:30px;border-radius:8px;border:3px solid #fff;color:#fff;font-weight:800;font-size:14px;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 6px rgba(0,0,0,.5)}
-.shopsearch{position:relative;margin-left:auto;flex:0 1 340px;width:340px;color:#17211d}.hdr #out{margin-left:0}.shopsearch input{width:100%}@media (max-width:640px){.shopsearch{width:100%}}
+.shopsearch{position:relative;margin-left:auto;flex:0 1 340px;width:340px;color:#17211d}.hdr #out{margin-left:0}.shopsearch input{width:100%}
+/* Đã chọn shop: ẩn con trỏ nhấp nháy, hiện dấu × ngoài cùng bên phải để bỏ chọn */
+.shopsearch input::-webkit-search-cancel-button{display:none}.shopsearch.picked input{caret-color:transparent;cursor:pointer;padding-right:38px;text-overflow:ellipsis}
+.hdr .shopsearch .qclear{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:26px;height:26px;min-height:0;padding:0;display:flex;align-items:center;justify-content:center;border-radius:50%;background:#e8efec;color:#44544d;font-size:18px;line-height:1}.hdr .shopsearch .qclear:hover{background:#fde2e0;color:#b42318}.hdr .shopsearch .qclear[hidden],.hdr .shopsearch:not(:has(.vlist:not([hidden]))) .qclear{display:none}@media (max-width:640px){.shopsearch{width:100%}}
 .tabs{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
 .vlist{position:absolute;top:100%;left:0;right:0;z-index:1100;background:#fff;border:1px solid #e1e8e4;border-radius:10px;margin-top:4px;max-height:320px;overflow:auto;box-shadow:0 8px 24px rgba(0,0,0,.16)}
 .vlist.flow{position:static;box-shadow:none;border:0;margin:6px 0 0}.vlist.flow button{display:block;width:100%;text-align:left;margin-top:4px}
@@ -155,7 +158,12 @@ function renderLogin(err) {
 function setupShopSearch(inp, list, shops) {
   let items = [], at = -1;   // items: các dòng đang hiện, null là dòng "Tất cả shop"
   const close = () => { list.hidden = true; };
-  const pick = c => { query = inp.value = c ? shopName(c) : ''; close(); onSearch(); };
+  const clear = $('#qclear');
+  const setPicked = on => { inp.parentElement.classList.toggle('picked', on); clear.hidden = !on; };
+  const pick = c => { query = inp.value = c ? shopName(c) : ''; setPicked(!!c); close(); onSearch(); };
+  setPicked(shops.some(c => shopName(c) === query));
+  clear.onmousedown = e => e.preventDefault();
+  clear.onclick = () => { pick(null); inp.blur(); };
   const mark = () => [...list.children].forEach((el, i) => { el.classList.toggle('on', i === at); if (i === at) el.scrollIntoView({ block: 'nearest' }); });
   const show = text => {
     const k = norm(text.trim()), found = shops.filter(c => norm(shopName(c) + ' ' + shopAddr(c)).includes(k));
@@ -164,7 +172,7 @@ function setupShopSearch(inp, list, shops) {
     list.hidden = false;
   };
   inp.onfocus = inp.onclick = () => { if (list.hidden) { show(''); inp.select(); } };
-  inp.oninput = () => { query = inp.value; show(query); onSearch(); };
+  inp.oninput = () => { query = inp.value; setPicked(false); show(query); onSearch(); };
   inp.onblur = close;
   inp.onkeydown = e => {
     if (e.key === 'Escape') { e.preventDefault(); close(); return; }
@@ -180,7 +188,7 @@ function shell(body, shops) {
   clearInterval(timer); view++;
   if (map) { map.remove(); map = null; }
   reportMaps.forEach(m => m.remove()); reportMaps = [];
-  $('#app').innerHTML = `<div class="hdr"><h1>Quản lý phát tờ rơi Taskforce</h1>${shops ? `<div class="shopsearch"><input id="q" type="search" value="${esc(query)}" placeholder="Tìm shop theo tên hoặc địa chỉ" autocomplete="off" spellcheck="false"><div class="vlist" id="shoplist" hidden></div></div>` : ''}<button id="out"${shops ? '' : ' style="margin-left:auto"'}>Đăng xuất</button></div>
+  $('#app').innerHTML = `<div class="hdr"><h1>Quản lý phát tờ rơi Taskforce</h1>${shops ? `<div class="shopsearch"><input id="q" type="search" value="${esc(query)}" placeholder="Tìm shop theo tên hoặc địa chỉ" autocomplete="off" spellcheck="false"><button type="button" class="qclear" id="qclear" title="Bỏ chọn shop" aria-label="Bỏ chọn shop" hidden>×</button><div class="vlist" id="shoplist" hidden></div></div>` : ''}<button id="out"${shops ? '' : ' style="margin-left:auto"'}>Đăng xuất</button></div>
     <div class="tabs">${TABS.map(t => `<button data-tab="${t[0]}" class="${t[0] === tab && !cur ? 'on' : ''}">${t[1]}</button>`).join('')}</div>
     ${TR.demo ? '<div class="msg">Đang chạy thử: dữ liệu chỉ lưu trên máy này. Muốn theo dõi điện thoại người khác thì cần cài Supabase (xem HUONG-DAN-PHAT-TO-ROI.md).</div>' : ''}${body}`;
   document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
