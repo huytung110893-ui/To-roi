@@ -257,7 +257,8 @@ const TR = (() => {
     const street = location.protocol === 'file:'
       ? L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Bản đồ © Esri' })
       : L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap', referrerPolicy: 'strict-origin-when-cross-origin' });
-    const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, maxNativeZoom: 18, attribution: 'Ảnh vệ tinh © Esri' });
+    // dùng máy chủ wayback: DNS một số nhà mạng trỏ server.arcgisonline.com vào địa chỉ không phản hồi, làm ảnh vệ tinh trắng trơn
+    const sat = L.tileLayer('https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom: 19, maxNativeZoom: 18, attribution: 'Ảnh vệ tinh © Esri' });
     sat.addTo(m);
     // nhãn chủ quyền: ảnh nền không ghi tên hai quần đảo
     [['Hoàng Sa', 16.5, 112], ['Trường Sa', 10, 114]].forEach(([ten, lat, lng]) => L.marker([lat, lng], { interactive: false, keyboard: false, icon: L.divIcon({ className: '', iconSize: [0, 0],
